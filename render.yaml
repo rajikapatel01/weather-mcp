@@ -1,0 +1,34 @@
+# Render Blueprint. Render reads this from the repo root and creates both
+# services. Secrets marked sync: false are prompted for in the dashboard and
+# never live in the repo.
+
+services:
+  - type: web
+    name: weather-mcp
+    runtime: docker
+    plan: free
+    region: singapore        # closest Render region to India; change if needed
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: LOG_LEVEL
+        value: INFO
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: weather-mcp-cache
+          property: connectionString   # internal URL, not reachable from the internet
+      - key: OAUTH_CLIENT_ID
+        sync: false
+      - key: OAUTH_CLIENT_SECRET
+        sync: false
+      - key: JWT_SIGNING_KEY
+        generateValue: true            # Render generates a random value once and keeps it
+      # BASE_URL is deliberately absent: config.py falls back to RENDER_EXTERNAL_URL.
+
+  - type: keyvalue
+    name: weather-mcp-cache
+    plan: free
+    region: singapore
+    maxmemoryPolicy: allkeys-lru       # when the 25 MB fills, evict least-recently-used
+    ipAllowList: []                    # no external access; only Render services
